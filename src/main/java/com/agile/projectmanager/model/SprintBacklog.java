@@ -31,6 +31,11 @@ public class SprintBacklog {
     private SprintStatus statut = SprintStatus.PLANIFIE;
 
     @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "projet_id")
+    private Projet projet;
+
+    @JsonIgnore
     @OneToMany(mappedBy = "sprintBacklog")
     private List<UserStory> userStories = new ArrayList<>();
 

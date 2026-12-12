@@ -9,13 +9,15 @@ import java.util.List;
 
 public interface UserStoryRepository extends JpaRepository<UserStory, Long> {
 
-    List<UserStory> findByProductBacklogIdOrderByRangAsc(Long productBacklogId);
+    // Le backlog d'une story s'obtient via son epic : epic.productBacklog.id
 
-    List<UserStory> findByProductBacklogIdAndStatutOrderByRangAsc(Long productBacklogId, StoryStatus statut);
+    List<UserStory> findByEpicProductBacklogIdOrderByRangAsc(Long productBacklogId);
 
-    List<UserStory> findByProductBacklogIdAndPrioriteOrderByRangAsc(Long productBacklogId, MoSCoW priorite);
+    List<UserStory> findByEpicProductBacklogIdAndStatutOrderByRangAsc(Long productBacklogId, StoryStatus statut);
+
+    List<UserStory> findByEpicProductBacklogIdAndPrioriteOrderByRangAsc(Long productBacklogId, MoSCoW priorite);
 
     List<UserStory> findByEpicId(Long epicId);
 
-    int countByProductBacklogId(Long productBacklogId);
+    int countByEpicProductBacklogId(Long productBacklogId);
 }

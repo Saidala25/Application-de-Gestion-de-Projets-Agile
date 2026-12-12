@@ -50,13 +50,9 @@ public class UserStory {
     @Column(nullable = false)
     private StoryStatus statut = StoryStatus.TO_DO;
 
+    /** Toute User Story appartient a une epic (l'epic par defaut si aucune n'est choisie). */
     @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "product_backlog_id")
-    private ProductBacklog productBacklog;
-
-    @JsonIgnore
-    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "epic_id")
     private Epic epic;
 

@@ -25,10 +25,15 @@ public class ProductBacklog {
     private String description;
 
     @JsonIgnore
-    @OneToMany(mappedBy = "productBacklog", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<Epic> epics = new ArrayList<>();
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "projet_id", unique = true)
+    private Projet projet;
 
+    /**
+     * Le backlog ne contient que des Epics ; les User Stories sont rangees
+     * dans ces epics (une epic par defaut existe toujours).
+     */
     @JsonIgnore
     @OneToMany(mappedBy = "productBacklog", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<UserStory> userStories = new ArrayList<>();
+    private List<Epic> epics = new ArrayList<>();
 }

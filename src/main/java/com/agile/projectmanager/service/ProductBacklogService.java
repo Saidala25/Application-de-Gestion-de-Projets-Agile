@@ -1,7 +1,9 @@
 package com.agile.projectmanager.service;
 
 import com.agile.projectmanager.exception.ResourceNotFoundException;
+import com.agile.projectmanager.model.Epic;
 import com.agile.projectmanager.model.ProductBacklog;
+import com.agile.projectmanager.model.Projet;
 import com.agile.projectmanager.repository.ProductBacklogRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,8 +20,22 @@ public class ProductBacklogService {
         this.repository = repository;
     }
 
-    public ProductBacklog creer(ProductBacklog backlog) {
-        backlog.setId(null);
+    /**
+     * Cree le Product Backlog d'un projet, avec son epic par defaut.
+     * Appele par ProjetService a la creation du projet.
+     */
+    public ProductBacklog creerPourProjet(Projet projet) {
+        ProductBacklog backlog = new ProductBacklog();
+        backlog.setNom("Product Backlog - " + projet.getNom());
+        backlog.setProjet(projet);
+
+        Epic parDefaut = new Epic();
+        parDefaut.setTitre(Epic.NOM_EPIC_PAR_DEFAUT);
+        parDefaut.setDescription("Epic par defaut : accueille les User Stories sans epic.");
+        parDefaut.setParDefaut(true);
+        parDefaut.setProductBacklog(backlog);
+        backlog.getEpics().add(parDefaut);
+
         return repository.save(backlog);
     }
 
@@ -34,6 +50,12 @@ public class ProductBacklogService {
                 .orElseThrow(() -> new ResourceNotFoundException("ProductBacklog", id));
     }
 
+    @Transactional(readOnly = true)
+    public ProductBacklog trouverParProjet(Long projetId) {
+        return repository.findByProjetId(projetId)
+                .orElseThrow(() -> new ResourceNotFoundException("ProductBacklog du projet", projetId));
+    }
+
     public ProductBacklog modifier(Long id, ProductBacklog donnees) {
         ProductBacklog existant = trouver(id);
         existant.setNom(donnees.getNom());
@@ -41,7 +63,5 @@ public class ProductBacklogService {
         return repository.save(existant);
     }
 
-    public void supprimer(Long id) {
-        repository.delete(trouver(id));
-    }
+    // Pas de suppression ni de creation isolees : le backlog vit et meurt avec son projet.
 }

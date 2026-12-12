@@ -1,13 +1,15 @@
 package com.agile.projectmanager.service;
 
+import com.agile.projectmanager.exception.BusinessRuleException;
 import com.agile.projectmanager.exception.ResourceNotFoundException;
 import com.agile.projectmanager.model.*;
+import com.agile.projectmanager.pattern.strategy.MoscowStrategy;
+import com.agile.projectmanager.pattern.strategy.PriorisationStrategy;
 import com.agile.projectmanager.repository.UserStoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -28,16 +30,16 @@ public class UserStoryService {
 
     // ---------- CRUD ----------
 
-    /** Ajoute une User Story en fin de Product Backlog. */
+    /**
+     * Ajoute une User Story en fin de Product Backlog.
+     * Sans epicId, la story est rangee dans l'epic par defaut du backlog.
+     */
     public UserStory creer(Long backlogId, UserStory us, Long epicId) {
-        ProductBacklog backlog = backlogService.trouver(backlogId);
+        backlogService.trouver(backlogId); // verifie que le backlog existe
         us.setId(null);
-        us.setProductBacklog(backlog);
-        us.setRang(repository.countByProductBacklogId(backlogId) + 1);
+        us.setEpic(resoudreEpic(backlogId, epicId));
+        us.setRang(repository.countByEpicProductBacklogId(backlogId) + 1);
         us.setStatut(StoryStatus.TO_DO);
-        if (epicId != null) {
-            us.setEpic(epicService.trouver(epicId));
-        }
         return repository.save(us);
     }
 
@@ -60,7 +62,7 @@ public class UserStoryService {
 
     public void supprimer(Long id) {
         UserStory us = trouver(id);
-        Long backlogId = us.getProductBacklog().getId();
+        Long backlogId = backlogDe(us);
         repository.delete(us);
         repository.flush();
         renumeroter(backlogId);
@@ -72,12 +74,12 @@ public class UserStoryService {
     @Transactional(readOnly = true)
     public List<UserStory> lister(Long backlogId, StoryStatus statut, MoSCoW priorite) {
         if (statut != null) {
-            return repository.findByProductBacklogIdAndStatutOrderByRangAsc(backlogId, statut);
+            return repository.findByEpicProductBacklogIdAndStatutOrderByRangAsc(backlogId, statut);
         }
         if (priorite != null) {
-            return repository.findByProductBacklogIdAndPrioriteOrderByRangAsc(backlogId, priorite);
+            return repository.findByEpicProductBacklogIdAndPrioriteOrderByRangAsc(backlogId, priorite);
         }
-        return repository.findByProductBacklogIdOrderByRangAsc(backlogId);
+        return repository.findByEpicProductBacklogIdOrderByRangAsc(backlogId);
     }
 
     // ---------- Priorisation ----------
@@ -85,8 +87,8 @@ public class UserStoryService {
     /** Deplace une story a une nouvelle position (priorisation manuelle). */
     public List<UserStory> deplacer(Long id, int nouveauRang) {
         UserStory us = trouver(id);
-        Long backlogId = us.getProductBacklog().getId();
-        List<UserStory> liste = new ArrayList<>(repository.findByProductBacklogIdOrderByRangAsc(backlogId));
+        Long backlogId = backlogDe(us);
+        List<UserStory> liste = new ArrayList<>(repository.findByEpicProductBacklogIdOrderByRangAsc(backlogId));
 
         int cible = Math.max(1, Math.min(nouveauRang, liste.size())) - 1;
         liste.remove(us);
@@ -94,20 +96,28 @@ public class UserStoryService {
         return appliquerOrdre(liste);
     }
 
-    /** Priorisation automatique : MoSCoW d'abord, puis score Valeur/Effort decroissant. */
-    public List<UserStory> prioriserAutomatiquement(Long backlogId) {
-        List<UserStory> liste = new ArrayList<>(repository.findByProductBacklogIdOrderByRangAsc(backlogId));
-        liste.sort(Comparator
-                .comparing(UserStory::getPriorite)
-                .thenComparing(Comparator.comparingDouble(UserStory::getScoreValeurEffort).reversed()));
+    /**
+     * Priorisation automatique selon la technique choisie (PATTERN STRATEGY).
+     * Le service joue le role de "contexte" : il ne sait pas COMMENT on trie,
+     * il delegue la comparaison a la strategie recue en parametre.
+     */
+    public List<UserStory> prioriserAutomatiquement(Long backlogId, PriorisationStrategy strategie) {
+        List<UserStory> liste = new ArrayList<>(repository.findByEpicProductBacklogIdOrderByRangAsc(backlogId));
+        liste.sort(strategie.comparateur());
         return appliquerOrdre(liste);
+    }
+
+    /** Par defaut : technique MoSCoW (comportement d'avant l'introduction du pattern). */
+    public List<UserStory> prioriserAutomatiquement(Long backlogId) {
+        return prioriserAutomatiquement(backlogId, new MoscowStrategy());
     }
 
     // ---------- Liens et statut ----------
 
+    /** Change l'epic d'une story ; epicId null la replace dans l'epic par defaut. */
     public UserStory lierAEpic(Long id, Long epicId) {
         UserStory us = trouver(id);
-        us.setEpic(epicId == null ? null : epicService.trouver(epicId));
+        us.setEpic(resoudreEpic(backlogDe(us), epicId));
         return repository.save(us);
     }
 
@@ -119,6 +129,22 @@ public class UserStoryService {
 
     // ---------- utilitaires ----------
 
+    private Long backlogDe(UserStory us) {
+        return us.getEpic().getProductBacklog().getId();
+    }
+
+    /** epicId null -> epic par defaut ; sinon l'epic doit appartenir au meme backlog. */
+    private Epic resoudreEpic(Long backlogId, Long epicId) {
+        if (epicId == null) {
+            return epicService.epicParDefaut(backlogId);
+        }
+        Epic epic = epicService.trouver(epicId);
+        if (!epic.getProductBacklog().getId().equals(backlogId)) {
+            throw new BusinessRuleException("Cette epic n'appartient pas au Product Backlog de la story");
+        }
+        return epic;
+    }
+
     private List<UserStory> appliquerOrdre(List<UserStory> liste) {
         for (int i = 0; i < liste.size(); i++) {
             liste.get(i).setRang(i + 1);
@@ -127,6 +153,6 @@ public class UserStoryService {
     }
 
     private void renumeroter(Long backlogId) {
-        appliquerOrdre(new ArrayList<>(repository.findByProductBacklogIdOrderByRangAsc(backlogId)));
+        appliquerOrdre(new ArrayList<>(repository.findByEpicProductBacklogIdOrderByRangAsc(backlogId)));
     }
 }

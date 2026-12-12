@@ -1,9 +1,13 @@
 package com.agile.projectmanager.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "users")
@@ -23,7 +27,8 @@ public class User {
     @Column(nullable = false)
     private String motDePasse;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private Role role;
+    /** Les roles ne sont plus portes par l'utilisateur : ils dependent du projet. */
+    @JsonIgnore
+    @OneToMany(mappedBy = "user", cascade = CascadeType.REMOVE)
+    private List<ProjetMembre> appartenances = new ArrayList<>();
 }
