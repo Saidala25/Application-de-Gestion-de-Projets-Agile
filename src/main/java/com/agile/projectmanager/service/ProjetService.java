@@ -90,9 +90,12 @@ public class ProjetService {
     }
 
     /** Retire un role precis ; l'utilisateur quitte le projet quand il n'a plus aucun role. */
-    public void retirerRole(Long membreId) {
+    public void retirerRole(Long projetId, Long membreId) {
         ProjetMembre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new ResourceNotFoundException("ProjetMembre", membreId));
+        if (!membre.getProjet().getId().equals(projetId)) {
+            throw new BusinessRuleException("Ce membre n'appartient pas a ce projet");
+        }
         membreRepository.delete(membre);
     }
 

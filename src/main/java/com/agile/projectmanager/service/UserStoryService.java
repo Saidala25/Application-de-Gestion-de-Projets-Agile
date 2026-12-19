@@ -10,11 +10,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import com.agile.projectmanager.pattern.state.FabriqueEtats;
 
 @Service
 @Transactional
-public class UserStoryService {
+public class UserStoryService implements StoryGestion {
 
     private final UserStoryRepository repository;
     private final ProductBacklogService backlogService;
@@ -57,6 +61,8 @@ public class UserStoryService {
         us.setPriorite(donnees.getPriorite());
         us.setValeurMetier(donnees.getValeurMetier());
         us.setStoryPoints(donnees.getStoryPoints());
+        us.setUrgence(donnees.getUrgence());
+        us.setReductionRisque(donnees.getReductionRisque());
         return repository.save(us);
     }
 
@@ -121,10 +127,31 @@ public class UserStoryService {
         return repository.save(us);
     }
 
+    /** Changement de statut controle par le PATTERN STATE (transitions autorisees seulement). */
     public UserStory changerStatut(Long id, StoryStatus statut) {
+        UserStory us = trouver(id);
+        us.setStatut(FabriqueEtats.pour(us.getStatut()).allerVers(statut));
+        return repository.save(us);
+    }
+
+    /** Utilise uniquement par l'annulation (PATTERN COMMAND) : retour a l'ancien statut. */
+    public UserStory forcerStatut(Long id, StoryStatus statut) {
         UserStory us = trouver(id);
         us.setStatut(statut);
         return repository.save(us);
+    }
+
+    /** Remet les stories dans un ordre precedent (annulation d'un deplacement ou d'une priorisation). */
+    public List<UserStory> restaurerOrdre(Long backlogId, List<Long> ordre) {
+        Map<Long, UserStory> parId = repository.findByEpicProductBacklogIdOrderByRangAsc(backlogId).stream()
+                .collect(Collectors.toMap(UserStory::getId, u -> u, (a, b) -> a, LinkedHashMap::new));
+        List<UserStory> resultat = new ArrayList<>();
+        for (Long id : ordre) {
+            UserStory u = parId.remove(id);
+            if (u != null) resultat.add(u);
+        }
+        resultat.addAll(parId.values()); // stories ajoutees depuis : en fin de liste
+        return appliquerOrdre(resultat);
     }
 
     // ---------- utilitaires ----------

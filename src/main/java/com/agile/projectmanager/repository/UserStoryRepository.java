@@ -19,5 +19,6 @@ public interface UserStoryRepository extends JpaRepository<UserStory, Long> {
 
     List<UserStory> findByEpicId(Long epicId);
 
+    List<UserStory> findBySprintBacklogIdOrderByRangAsc(Long sprintId);
     int countByEpicProductBacklogId(Long productBacklogId);
 }

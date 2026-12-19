@@ -43,6 +43,14 @@ public class UserStory {
     @Min(1)
     private int storyPoints = 1;
 
+    /** Urgence de 1 a 10 (critere 4.2 : necessaire pour une prochaine livraison ?). */
+    @Min(1) @Max(10)
+    private int urgence = 5;
+
+    /** Reduction de risque / dependances debloquees, de 1 a 10 (utilise par WSJF). */
+    @Min(1) @Max(10)
+    private int reductionRisque = 5;
+
     /** Position dans le backlog (1 = la plus prioritaire). */
     private int rang;
 
